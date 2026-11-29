@@ -71,19 +71,18 @@ class HashTableContractTests:
             with self.subTest(key=key):
                 self.assertEqual(table[key], value)
 
-    def test_none_max_load_keeps_the_configured_bucket_count(self):
-        table = self.table_class(bucket_count=2, max_load=None)
-        for index in range(2):
+class HashTableTests(HashTableContractTests, unittest.TestCase):
+    table_class = HashTable
+
+    def test_none_max_load_allows_ten_keys_without_resizing(self):
+        table = HashTable(bucket_count=2, max_load=None)
+        for index in range(10):
             table[f"key-{index}"] = index
 
         self.assertEqual(len(table.buckets), 2)
-        for index in range(2):
+        for index in range(10):
             with self.subTest(index=index):
                 self.assertEqual(table[f"key-{index}"], index)
-
-
-class HashTableTests(HashTableContractTests, unittest.TestCase):
-    table_class = HashTable
 
 
 class LinearProbingHashTableTests(HashTableContractTests, unittest.TestCase):
@@ -110,6 +109,14 @@ class LinearProbingHashTableTests(HashTableContractTests, unittest.TestCase):
         self.assertEqual(table["first"], 3)
         with self.assertRaises(OverflowError):
             table["third"] = 4
+
+    def test_missing_key_in_full_table_raises_key_error(self):
+        table = LinearProbingHashTable(bucket_count=2, max_load=None)
+        table["first"] = 1
+        table["second"] = 2
+
+        with self.assertRaises(KeyError):
+            _ = table["missing"]
 
 
 if __name__ == "__main__":
