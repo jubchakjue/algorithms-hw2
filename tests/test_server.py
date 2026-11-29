@@ -46,6 +46,28 @@ class ServerTests(unittest.TestCase):
         self.assertIn(b'<form action="/shorten" method="post">', body)
         self.assertIn(b'name="url"', body)
 
+    def test_all_html_pages_display_the_global_navigation_menu(self):
+        for path in ("/", "/table", "/linear", "/linear/table"):
+            with self.subTest(path=path):
+                status, _, body = self.request("GET", path)
+                page = body.decode("utf-8")
+
+                self.assertEqual(status, 200)
+                self.assertIn('href="/">기본 홈</a>', page)
+                self.assertIn(
+                    'href="/table">기본 해시 테이블</a>', page
+                )
+                self.assertIn(
+                    'href="/linear">선형 탐지 홈</a>', page
+                )
+                self.assertIn(
+                    'href="/linear/table">선형 탐지 테이블</a>', page
+                )
+
+        linear_status, _, linear_body = self.request("GET", "/linear")
+        self.assertEqual(linear_status, 200)
+        self.assertIn(b'<form action="/linear/shorten" method="post">', linear_body)
+
     def test_json_shorten_returns_contract_and_redirects(self):
         url = "https://example.com/path?query=value#section"
         status, headers, body = self.request(
@@ -141,6 +163,79 @@ class ServerTests(unittest.TestCase):
         self.assertIn(b"Short link:", body)
         self.assertIn(b"Horner hash calculation", body)
         self.assertIn(b"31", body)
+
+    def test_linear_shortener_is_separate_and_uses_linear_redirects(self):
+        default_status, _, default_body = self.request(
+            "POST",
+            "/shorten",
+            "url=https%3A%2F%2Fexample.com%2Fdefault",
+            "application/x-www-form-urlencoded",
+        )
+        linear_status, _, linear_body = self.request(
+            "POST",
+            "/linear/shorten",
+            "url=https%3A%2F%2Fexample.com%2Flinear",
+            "application/x-www-form-urlencoded",
+        )
+
+        self.assertEqual(default_status, 201)
+        self.assertEqual(linear_status, 201)
+        self.assertIn(b'href="/0"', default_body)
+        self.assertIn(b'href="/linear/s/0"', linear_body)
+        self.assertIn(
+            f"http://127.0.0.1:{self.server.server_port}/linear/s/0".encode(),
+            linear_body,
+        )
+
+        default_redirect_status, default_headers, _ = self.request("GET", "/0")
+        linear_redirect_status, linear_headers, _ = self.request(
+            "GET", "/linear/s/0"
+        )
+        self.assertEqual(default_redirect_status, 302)
+        self.assertEqual(linear_redirect_status, 302)
+        self.assertEqual(
+            dict(default_headers)["Location"], "https://example.com/default"
+        )
+        self.assertEqual(
+            dict(linear_headers)["Location"], "https://example.com/linear"
+        )
+
+    def test_linear_table_shows_buckets_probe_path_and_horner_steps(self):
+        for suffix in ("a", "i"):
+            self.request(
+                "POST",
+                "/linear/shorten",
+                f"url=https%3A%2F%2Fexample.com%2F{suffix}",
+                "application/x-www-form-urlencoded",
+            )
+
+        status, _, body = self.request("GET", "/linear/table")
+        page = body.decode("utf-8")
+
+        self.assertEqual(status, 200)
+        for bucket_index in range(8):
+            self.assertIn(f"<h2>Bucket {bucket_index}</h2>", page)
+        self.assertIn("Short link:", page)
+        self.assertIn('href="/linear/s/0"', page)
+        self.assertIn('href="/linear/s/1"', page)
+        self.assertIn(
+            "원래 칸 0 → 0 사용 중 → 1에 저장", page
+        )
+        self.assertIn("Horner hash calculation", page)
+        self.assertIn("(31", page)
+
+    def test_invalid_linear_submission_shows_linear_retry_link(self):
+        status, _, body = self.request(
+            "POST",
+            "/linear/shorten",
+            "url=not-a-url",
+            "application/x-www-form-urlencoded",
+        )
+
+        self.assertEqual(status, 400)
+        self.assertIn(b'href="/linear">Try again</a>', body)
+        self.assertIn(b'href="/linear/table"', body)
+        self.assertIn('href="/linear">선형 탐지 홈</a>', body.decode("utf-8"))
 
     def test_unsupported_method_returns_method_not_allowed(self):
         status, _, body = self.request("PUT", "/")

@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import cast
 from urllib.parse import parse_qsl, urlsplit
 
+from linear_probing_hash_table import LinearProbingHashTable
 from shortener import Shortener
 
 
@@ -24,30 +25,42 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
         server = cast(ShortenerHTTPServer, self.server)
         return server.shortener
 
+    @property
+    def linear_shortener(self) -> Shortener:
+        server = cast(ShortenerHTTPServer, self.server)
+        return server.linear_shortener
+
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
         if path == "/":
             self._send_html(HTTPStatus.OK, self._home_page())
+        elif path == "/linear":
+            self._send_html(HTTPStatus.OK, self._home_page(is_linear=True))
         elif path == "/table":
             self._send_html(HTTPStatus.OK, self._table_page())
+        elif path == "/linear/table":
+            self._send_html(HTTPStatus.OK, self._linear_table_page())
+        elif path.startswith("/linear/s/"):
+            code = path.removeprefix("/linear/s/")
+            self._send_redirect(self.linear_shortener, code)
         else:
             code = path.removeprefix("/")
-            try:
-                url = self.shortener.expand(code)
-            except KeyError:
-                self._send_json(HTTPStatus.NOT_FOUND, "Unknown short code")
-                return
-            self.send_response(HTTPStatus.FOUND)
-            self.send_header("Location", url)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+            self._send_redirect(self.shortener, code)
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path != "/shorten":
+        path = urlsplit(self.path).path
+        is_linear = path == "/linear/shorten"
+        if path not in ("/shorten", "/linear/shorten"):
             self._send_json(HTTPStatus.NOT_FOUND, "Not found")
             return
 
         content_type = self.headers.get_content_type()
+        if is_linear and content_type != "application/x-www-form-urlencoded":
+            self._send_json(
+                HTTPStatus.BAD_REQUEST, "Expected form data for linear shortener"
+            )
+            return
+
         try:
             body = self._read_body()
             if content_type == "application/json":
@@ -61,11 +74,13 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
                     HTTPStatus.BAD_REQUEST, "Expected JSON or form data"
                 )
                 return
-            code = self.shortener.shorten(url)
+            shortener = self.linear_shortener if is_linear else self.shortener
+            code = shortener.shorten(url)
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
             if content_type == "application/x-www-form-urlencoded":
                 self._send_html(
-                    HTTPStatus.BAD_REQUEST, self._error_page(str(error))
+                    HTTPStatus.BAD_REQUEST,
+                    self._error_page(str(error), is_linear=is_linear),
                 )
             else:
                 self._send_json(HTTPStatus.BAD_REQUEST, str(error))
@@ -82,10 +97,25 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
             )
             self._send_json(HTTPStatus.CREATED, payload, serialized=True)
         else:
-            short_url = f"{self._browser_origin()}/{code}"
+            short_path = self._short_path(code, is_linear=is_linear)
+            short_url = f"{self._browser_origin()}{short_path}"
             self._send_html(
-                HTTPStatus.CREATED, self._result_page(url, short_url, code)
+                HTTPStatus.CREATED,
+                self._result_page(
+                    url, short_url, code, is_linear=is_linear
+                ),
             )
+
+    def _send_redirect(self, shortener: Shortener, code: str) -> None:
+        try:
+            url = shortener.expand(code)
+        except KeyError:
+            self._send_json(HTTPStatus.NOT_FOUND, "Unknown short code")
+            return
+        self.send_response(HTTPStatus.FOUND)
+        self.send_header("Location", url)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def send_error(
         self,
@@ -136,39 +166,55 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
                 return value
         raise ValueError("Form must contain a URL")
 
-    def _home_page(self) -> str:
+    def _home_page(self, *, is_linear: bool = False) -> str:
+        if is_linear:
+            title = "Linear probing URL shortener"
+            form_action = "/linear/shorten"
+            table_path = "/linear/table"
+        else:
+            title = "URL shortener"
+            form_action = "/shorten"
+            table_path = "/table"
         return self._page(
-            "URL shortener",
-            '<main><h1>URL shortener</h1>'
-            '<form action="/shorten" method="post">'
+            title,
+            f"<main><h1>{html.escape(title)}</h1>"
+            f'<form action="{form_action}" method="post">'
             '<label for="url">URL</label>'
             '<input id="url" name="url" type="url" maxlength="2048" '
             'placeholder="https://example.com" required>'
             '<button type="submit">Shorten</button>'
-            '</form><p><a href="/table">View hash table</a></p></main>',
+            f'</form><p><a href="{table_path}">View hash table</a></p></main>',
         )
 
-    def _result_page(self, url: str, short_url: str, code: str) -> str:
+    def _result_page(
+        self, url: str, short_url: str, code: str, *, is_linear: bool = False
+    ) -> str:
         safe_url = html.escape(url)
         safe_short_url = html.escape(short_url, quote=True)
         safe_code = html.escape(code)
+        short_path = html.escape(
+            self._short_path(code, is_linear=is_linear), quote=True
+        )
+        home_path = "/linear" if is_linear else "/"
+        table_path = "/linear/table" if is_linear else "/table"
         return self._page(
             "Short URL created",
             "<main><h1>Short URL created</h1>"
             f'<p>Original URL: <a href="{safe_url}">{safe_url}</a></p>'
-            f'<p>Short URL: <a href="/{safe_code}">{safe_short_url}</a></p>'
+            f'<p>Short URL: <a href="{short_path}">{safe_short_url}</a></p>'
             f'<p>Code: <code>{safe_code}</code></p>'
-            '<p><a href="/">Shorten another URL</a></p>'
-            '<p><a href="/table">View hash table</a></p></main>',
+            f'<p><a href="{home_path}">Shorten another URL</a></p>'
+            f'<p><a href="{table_path}">View hash table</a></p></main>',
         )
 
-    def _error_page(self, message: str) -> str:
+    def _error_page(self, message: str, *, is_linear: bool = False) -> str:
         safe_message = html.escape(message)
+        home_path = "/linear" if is_linear else "/"
         return self._page(
             "Invalid URL",
             "<main><h1>Could not shorten URL</h1>"
             f"<p>{safe_message}</p>"
-            '<p><a href="/">Try again</a></p></main>',
+            f'<p><a href="{home_path}">Try again</a></p></main>',
         )
 
     def _table_page(self) -> str:
@@ -185,7 +231,13 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
                 code = entry.value
                 short_url = f"{self._browser_origin()}/{code}"
                 chain_markup.append(
-                    self._node_markup(entry.key, code, short_url, bucket_count)
+                    self._node_markup(
+                        entry.key,
+                        code,
+                        short_url,
+                        bucket_count,
+                        f"/{code}",
+                    )
                 )
                 entry = entry.next
 
@@ -209,19 +261,71 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
         )
         return self._page("Current hash table", body)
 
+    def _linear_table_page(self) -> str:
+        table = self.linear_shortener._url_to_code
+        bucket_count = len(table.buckets)
+        bucket_markup: list[str] = []
+
+        for bucket_index, slot in enumerate(table.buckets):
+            if slot is None:
+                node = '<span class="empty">empty</span>'
+            else:
+                code = slot.value
+                short_path = self._short_path(code, is_linear=True)
+                short_url = f"{self._browser_origin()}{short_path}"
+                probe_steps = self._linear_probe_steps(
+                    table, slot.key, bucket_index
+                )
+                node = self._node_markup(
+                    slot.key,
+                    code,
+                    short_url,
+                    bucket_count,
+                    short_path,
+                    probe_steps=probe_steps,
+                )
+            bucket_markup.append(
+                f'<li class="bucket"><h2>Bucket {bucket_index}</h2>'
+                f"{node}</li>"
+            )
+
+        body = (
+            "<main><h1>Linear probing hash table</h1>"
+            f"<p>{len(table)} URLs across {bucket_count} buckets</p>"
+            '<ol class="buckets">'
+            + "".join(bucket_markup)
+            + "</ol></main>"
+        )
+        return self._page("Linear probing hash table", body)
+
     def _node_markup(
-        self, url: str, code: str, short_url: str, bucket_count: int
+        self,
+        url: str,
+        code: str,
+        short_url: str,
+        bucket_count: int,
+        short_path: str,
+        *,
+        probe_steps: str | None = None,
     ) -> str:
         safe_url = html.escape(url)
         safe_code = html.escape(code)
         safe_short_url = html.escape(short_url, quote=True)
+        safe_short_path = html.escape(short_path, quote=True)
         _, steps = self._horner_steps(url, bucket_count)
+        probe_markup = ""
+        if probe_steps is not None:
+            probe_markup = (
+                "<p><strong>Probe path:</strong> "
+                f"{html.escape(probe_steps)}</p>"
+            )
         return (
             '<article class="node">'
             f"<p><strong>URL key:</strong> <code>{safe_url}</code></p>"
             f"<p><strong>Short code:</strong> <code>{safe_code}</code></p>"
             f'<p><strong>Short link:</strong> '
-            f'<a href="/{safe_code}">{safe_short_url}</a></p>'
+            f'<a href="{safe_short_path}">{safe_short_url}</a></p>'
+            f"{probe_markup}"
             "<details><summary>Horner hash calculation</summary>"
             "<p>h₀ = 0; hᵢ = (31 × hᵢ₋₁ + ord(cᵢ)) mod "
             f"{bucket_count}</p>"
@@ -229,6 +333,28 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
             "<th>code point</th><th>hᵢ</th></tr></thead><tbody>"
             f"{steps}</tbody></table></details></article>"
         )
+
+    @staticmethod
+    def _linear_probe_steps(
+        table: LinearProbingHashTable, key: str, stored_index: int
+    ) -> str:
+        bucket_count = len(table.buckets)
+        index = table._bucket_index(key)
+        steps = [f"원래 칸 {index}"]
+
+        for _ in range(bucket_count):
+            slot = table.buckets[index]
+            if index == stored_index:
+                if slot is None or slot.key != key:
+                    raise RuntimeError("linear-probing table entry is inconsistent")
+                steps.append(f"{index}에 저장")
+                return " → ".join(steps)
+            if slot is None:
+                raise RuntimeError("empty bucket precedes a stored linear-probing entry")
+            steps.append(f"{index} 사용 중")
+            index = (index + 1) % bucket_count
+
+        raise RuntimeError("stored entry is unreachable from its Horner bucket")
 
     @staticmethod
     def _horner_steps(key: str, bucket_count: int) -> tuple[int, str]:
@@ -272,6 +398,12 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
             host = f"localhost:{self.server.server_port}"
         return f"{scheme}://{host}"
 
+    @staticmethod
+    def _short_path(code: str, *, is_linear: bool) -> str:
+        if is_linear:
+            return f"/linear/s/{code}"
+        return f"/{code}"
+
     def _send_json(
         self,
         status: HTTPStatus,
@@ -309,6 +441,7 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
             "<style>"
             "body{font:16px system-ui,sans-serif;line-height:1.5;margin:2rem auto;"
             "max-width:70rem;padding:0 1rem;color:#1f2937}"
+            ".site-nav{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1.5rem}"
             "input{box-sizing:border-box;display:block;margin:.5rem 0 1rem;"
             "max-width:40rem;padding:.65rem;width:100%}"
             "button{padding:.6rem 1rem}"
@@ -329,6 +462,12 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
             "th,td{border:1px solid #d1d5db;padding:.25rem .5rem;text-align:left}"
             "code{overflow-wrap:anywhere}"
             "</style></head><body>"
+            '<nav class="site-nav" aria-label="메인 메뉴" lang="ko">'
+            '<a href="/">기본 홈</a>'
+            '<a href="/table">기본 해시 테이블</a>'
+            '<a href="/linear">선형 탐지 홈</a>'
+            '<a href="/linear/table">선형 탐지 테이블</a>'
+            "</nav>"
             + body
             + "</body></html>"
         )
@@ -341,6 +480,9 @@ class ShortenerHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, server_address: tuple[str, int]) -> None:
         self.shortener = Shortener()
+        self.linear_shortener = Shortener(
+            table_factory=LinearProbingHashTable
+        )
         super().__init__(server_address, ShortenerRequestHandler)
 
 
