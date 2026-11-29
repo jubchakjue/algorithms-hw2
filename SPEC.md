@@ -31,7 +31,7 @@
 ## 5. 웹 서버
 
 - `make serve`로 실행하며 기본 포트는 8000이다.
-- `POST /shorten`은 JSON 본문 `{"url": "<URL>"}`을 받는다. 성공하면 상태 코드 201과 `{"code": "<코드>", "short_url": "http://localhost:8000/<코드>"}`를 JSON으로 반환한다.
+- `POST /shorten`은 JSON 본문 `{"url": "<URL>"}`을 받는다. 성공하면 상태 코드 201과 `{"code": "<코드>", "short_url": "<origin>/<코드>"}`를 JSON으로 반환한다. `<origin>`은 `X-Forwarded-Host`가 있으면 이를 `Host`보다 우선 사용하고, 없으면 `Host`, 둘 다 없으면 `localhost:8000`을 사용한다. 스킴은 유효한 `X-Forwarded-Proto`(`http` 또는 `https`)를 사용하고, 없거나 유효하지 않으면 `http`를 사용한다.
 - 본문이 잘못된 JSON이거나 URL이 유효하지 않으면 상태 코드 400과 오류 설명을 JSON으로 반환한다.
 - `GET /<코드>`는 등록된 코드면 상태 코드 302와 원래 URL을 가리키는 `Location` 헤더를 반환한다. 등록되지 않은 코드는 상태 코드 404와 오류 설명을 JSON으로 반환한다.
 - 그 밖의 경로 또는 HTTP 메서드는 상태 코드 404 또는 405로 응답한다.

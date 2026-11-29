@@ -21,13 +21,17 @@ class ServerTests(unittest.TestCase):
         self.thread.join()
         self.server.server_close()
 
-    def request(self, method, path, body=None, content_type=None):
+    def request(
+        self, method, path, body=None, content_type=None, extra_headers=None
+    ):
         connection = http.client.HTTPConnection(
             "127.0.0.1", self.server.server_port, timeout=2
         )
         headers = {}
         if content_type is not None:
             headers["Content-Type"] = content_type
+        if extra_headers is not None:
+            headers.update(extra_headers)
         connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
         result = response.status, response.getheaders(), response.read()
@@ -57,12 +61,41 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(result["code"], "0")
         self.assertEqual(
             result["short_url"],
-            f"http://localhost:{self.server.server_port}/0",
+            f"http://127.0.0.1:{self.server.server_port}/0",
         )
 
         redirect_status, redirect_headers, _ = self.request("GET", "/0")
         self.assertEqual(redirect_status, 302)
         self.assertEqual(dict(redirect_headers)["Location"], url)
+
+    def test_forwarded_host_precedes_host_for_html_and_json_urls(self):
+        proxy_headers = {
+            "Host": "service.internal:8000",
+            "X-Forwarded-Host": "short.example.test",
+            "X-Forwarded-Proto": "https",
+        }
+        form_status, _, form_body = self.request(
+            "POST",
+            "/shorten",
+            "url=https%3A%2F%2Fexample.com%2F",
+            "application/x-www-form-urlencoded",
+            proxy_headers,
+        )
+        self.assertEqual(form_status, 201)
+        self.assertIn(b"https://short.example.test/0", form_body)
+
+        json_status, _, json_body = self.request(
+            "POST",
+            "/shorten",
+            json.dumps({"url": "https://example.org/"}),
+            "application/json",
+            proxy_headers,
+        )
+        self.assertEqual(json_status, 201)
+        self.assertEqual(
+            json.loads(json_body)["short_url"],
+            "https://short.example.test/1",
+        )
 
     def test_form_shorten_displays_a_clickable_result(self):
         status, _, body = self.request(

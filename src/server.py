@@ -72,7 +72,7 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
             return
 
         if response_format == "json":
-            short_url = f"http://localhost:{self.server.server_port}/{code}"
+            short_url = f"{self._browser_origin()}/{code}"
             payload = (
                 '{"code":'
                 + json.dumps(code)
@@ -245,7 +245,12 @@ class ShortenerRequestHandler(BaseHTTPRequestHandler):
         return value, "".join(rows)
 
     def _browser_origin(self) -> str:
-        host = self.headers.get("Host", f"localhost:{self.server.server_port}")
+        forwarded_host = self.headers.get("X-Forwarded-Host", "")
+        host = forwarded_host.split(",", 1)[0].strip()
+        if not host:
+            host = self.headers.get(
+                "Host", f"localhost:{self.server.server_port}"
+            )
         forwarded_proto = self.headers.get("X-Forwarded-Proto", "http")
         scheme = forwarded_proto.split(",", 1)[0].strip().lower()
         if scheme not in ("http", "https"):
