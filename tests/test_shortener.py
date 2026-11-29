@@ -4,12 +4,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from hash_table import HashTable
+from linear_probing_hash_table import LinearProbingHashTable
 from shortener import Shortener
 
 
 class ShortenerTests(unittest.TestCase):
+    table_factory = HashTable
+
     def setUp(self):
-        self.shortener = Shortener()
+        self.shortener = Shortener(table_factory=self.table_factory)
 
     def test_first_code_is_zero(self):
         self.assertEqual(self.shortener.shorten("https://example.com"), "0")
@@ -45,6 +49,10 @@ class ShortenerTests(unittest.TestCase):
                 code = self.shortener.shorten(url)
                 self.assertEqual(self.shortener.expand(code), url)
 
+    def test_both_indexes_use_the_configured_table_factory(self):
+        self.assertIsInstance(self.shortener._url_to_code, self.table_factory)
+        self.assertIsInstance(self.shortener._code_to_url, self.table_factory)
+
     def test_rejects_empty_url_or_invalid_scheme_or_missing_host(self):
         urls = ("", "ftp://example.com", "http:///path", "https://")
 
@@ -78,6 +86,10 @@ class ShortenerTests(unittest.TestCase):
         code = self.shortener.shorten(url)
 
         self.assertEqual(self.shortener.expand(code), url)
+
+
+class LinearProbingShortenerTests(ShortenerTests):
+    table_factory = LinearProbingHashTable
 
 
 if __name__ == "__main__":

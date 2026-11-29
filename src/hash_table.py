@@ -6,6 +6,19 @@ import math
 from typing import Any
 
 
+_HASH_MULTIPLIER = 31
+
+
+def _horner_index(key: str, bucket_count: int) -> int:
+    if not isinstance(key, str):
+        raise TypeError("hash table keys must be strings")
+
+    value = 0
+    for character in key:
+        value = (value * _HASH_MULTIPLIER + ord(character)) % bucket_count
+    return value
+
+
 class _Entry:
     """A node in a bucket's singly linked chain."""
 
@@ -22,7 +35,6 @@ class HashTable:
 
     _INITIAL_BUCKET_COUNT = 8
     _DEFAULT_MAX_LOAD = 0.75
-    _HASH_MULTIPLIER = 31
 
     def __init__(
         self,
@@ -55,6 +67,20 @@ class HashTable:
             entry = entry.next
         raise KeyError(key)
 
+    def __contains__(self, key: object) -> bool:
+        if not isinstance(key, str):
+            return False
+        index = self._bucket_index(key)
+        entry = self.buckets[index]
+        while entry is not None:
+            if entry.key == key:
+                return True
+            entry = entry.next
+        return False
+
+    def __len__(self) -> int:
+        return self._size
+
     def __setitem__(self, key: str, value: Any) -> None:
         index = self._bucket_index(key)
         entry = self.buckets[index]
@@ -73,16 +99,7 @@ class HashTable:
             self._resize()
 
     def _bucket_index(self, key: str) -> int:
-        if not isinstance(key, str):
-            raise TypeError("hash table keys must be strings")
-
-        hash_value = 0
-        bucket_count = len(self.buckets)
-        for character in key:
-            hash_value = (
-                hash_value * self._HASH_MULTIPLIER + ord(character)
-            ) % bucket_count
-        return hash_value
+        return _horner_index(key, len(self.buckets))
 
     def _resize(self) -> None:
         old_buckets = self.buckets

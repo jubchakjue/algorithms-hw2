@@ -1,9 +1,16 @@
 """In-memory URL shortening service."""
 
+from typing import Callable, Protocol
 from urllib.parse import urlsplit
 
 from base62 import encode
 from hash_table import HashTable
+
+
+class _StringTable(Protocol):
+    def __getitem__(self, key: str) -> str: ...
+
+    def __setitem__(self, key: str, value: str) -> None: ...
 
 
 class Shortener:
@@ -11,9 +18,11 @@ class Shortener:
 
     _MAX_URL_LENGTH = 2048
 
-    def __init__(self) -> None:
-        self._url_to_code = HashTable()
-        self._code_to_url = HashTable()
+    def __init__(
+        self, table_factory: Callable[[], _StringTable] = HashTable
+    ) -> None:
+        self._url_to_code = table_factory()
+        self._code_to_url = table_factory()
         self._next_id = 0
 
     def shorten(self, url: str) -> str:
