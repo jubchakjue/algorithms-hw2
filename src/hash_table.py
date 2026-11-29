@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
@@ -20,14 +21,29 @@ class HashTable:
     """A small hash table with Horner hashing and separate chaining."""
 
     _INITIAL_BUCKET_COUNT = 8
-    _MAX_LOAD_NUMERATOR = 3
-    _MAX_LOAD_DENOMINATOR = 4
+    _DEFAULT_MAX_LOAD = 0.75
     _HASH_MULTIPLIER = 31
 
-    def __init__(self) -> None:
-        self.buckets: list[_Entry | None] = [
-            None
-        ] * self._INITIAL_BUCKET_COUNT
+    def __init__(
+        self,
+        bucket_count: int = _INITIAL_BUCKET_COUNT,
+        max_load: float | None = _DEFAULT_MAX_LOAD,
+    ) -> None:
+        """Create a table; ``max_load=None`` disables bucket resizing."""
+        if isinstance(bucket_count, bool) or not isinstance(bucket_count, int):
+            raise TypeError("bucket_count must be an integer")
+        if bucket_count <= 0:
+            raise ValueError("bucket_count must be positive")
+        if max_load is not None:
+            if isinstance(max_load, bool) or not isinstance(max_load, (int, float)):
+                raise TypeError("max_load must be a positive number or None")
+            if max_load <= 0 or (
+                isinstance(max_load, float) and not math.isfinite(max_load)
+            ):
+                raise ValueError("max_load must be a finite positive number or None")
+
+        self._max_load = max_load
+        self.buckets: list[_Entry | None] = [None] * bucket_count
         self._size = 0
 
     def __getitem__(self, key: str) -> Any:
@@ -50,9 +66,9 @@ class HashTable:
 
         self.buckets[index] = _Entry(key, value, self.buckets[index])
         self._size += 1
-        if (
-            self._size * self._MAX_LOAD_DENOMINATOR
-            > len(self.buckets) * self._MAX_LOAD_NUMERATOR
+        while (
+            self._max_load is not None
+            and self._size > len(self.buckets) * self._max_load
         ):
             self._resize()
 

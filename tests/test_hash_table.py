@@ -56,6 +56,16 @@ class HashTableTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(table[key], value)
 
+    def test_none_max_load_keeps_the_configured_bucket_count(self):
+        table = HashTable(bucket_count=2, max_load=None)
+        for index in range(10):
+            table[f"key-{index}"] = index
+
+        self.assertEqual(len(table.buckets), 2)
+        for index in range(10):
+            with self.subTest(index=index):
+                self.assertEqual(table[f"key-{index}"], index)
+
 
 if __name__ == "__main__":
     unittest.main()

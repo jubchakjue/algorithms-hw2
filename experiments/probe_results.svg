@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560">
+<rect width="100%" height="100%" fill="white"/>
+<text x="480" y="30" text-anchor="middle" font-family="sans-serif" font-size="20">Hash-table lookup probes vs. load factor</text>
+<line x1="90" y1="475.0" x2="925" y2="475.0" stroke="#e5e7eb"/>
+<text x="78" y="480.0" text-anchor="end" font-family="sans-serif" font-size="12">0</text>
+<line x1="90" y1="393.0" x2="925" y2="393.0" stroke="#e5e7eb"/>
+<text x="78" y="398.0" text-anchor="end" font-family="sans-serif" font-size="12">1</text>
+<line x1="90" y1="311.0" x2="925" y2="311.0" stroke="#e5e7eb"/>
+<text x="78" y="316.0" text-anchor="end" font-family="sans-serif" font-size="12">2</text>
+<line x1="90" y1="229.0" x2="925" y2="229.0" stroke="#e5e7eb"/>
+<text x="78" y="234.0" text-anchor="end" font-family="sans-serif" font-size="12">3</text>
+<line x1="90" y1="147.0" x2="925" y2="147.0" stroke="#e5e7eb"/>
+<text x="78" y="152.0" text-anchor="end" font-family="sans-serif" font-size="12">4</text>
+<line x1="90" y1="65.0" x2="925" y2="65.0" stroke="#e5e7eb"/>
+<text x="78" y="70.0" text-anchor="end" font-family="sans-serif" font-size="12">5</text>
+<line x1="90.0" y1="65" x2="90.0" y2="475" stroke="#e5e7eb"/>
+<text x="90.0" y="499" text-anchor="middle" font-family="sans-serif" font-size="12">0</text>
+<line x1="298.8" y1="65" x2="298.8" y2="475" stroke="#e5e7eb"/>
+<text x="298.8" y="499" text-anchor="middle" font-family="sans-serif" font-size="12">1</text>
+<line x1="507.5" y1="65" x2="507.5" y2="475" stroke="#e5e7eb"/>
+<text x="507.5" y="499" text-anchor="middle" font-family="sans-serif" font-size="12">2</text>
+<line x1="716.2" y1="65" x2="716.2" y2="475" stroke="#e5e7eb"/>
+<text x="716.2" y="499" text-anchor="middle" font-family="sans-serif" font-size="12">3</text>
+<line x1="925.0" y1="65" x2="925.0" y2="475" stroke="#e5e7eb"/>
+<text x="925.0" y="499" text-anchor="middle" font-family="sans-serif" font-size="12">4</text>
+<line x1="90" y1="65" x2="90" y2="475" stroke="#111827"/>
+<line x1="90" y1="475" x2="925" y2="475" stroke="#111827"/>
+<text x="507.5" y="532" text-anchor="middle" font-family="sans-serif" font-size="14">Load factor (α)</text>
+<text x="22" y="270.0" transform="rotate(-90 22 270.0)" text-anchor="middle" font-family="sans-serif" font-size="14">Average nodes compared</text>
+<polyline points="142.2,383.4 194.3,372.9 246.6,363.0 298.8,352.2 350.9,341.5 403.2,331.7 455.3,321.3 507.5,310.4 559.7,299.9 611.8,289.3 664.1,278.8 716.2,268.7 768.4,258.8 820.7,248.2 872.8,238.1 925.0,227.4" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="142.2" cy="383.4" r="2.5" fill="#2563eb"/>
+<circle cx="194.3" cy="372.9" r="2.5" fill="#2563eb"/>
+<circle cx="246.6" cy="363.0" r="2.5" fill="#2563eb"/>
+<circle cx="298.8" cy="352.2" r="2.5" fill="#2563eb"/>
+<circle cx="350.9" cy="341.5" r="2.5" fill="#2563eb"/>
+<circle cx="403.2" cy="331.7" r="2.5" fill="#2563eb"/>
+<circle cx="455.3" cy="321.3" r="2.5" fill="#2563eb"/>
+<circle cx="507.5" cy="310.4" r="2.5" fill="#2563eb"/>
+<circle cx="559.7" cy="299.9" r="2.5" fill="#2563eb"/>
+<circle cx="611.8" cy="289.3" r="2.5" fill="#2563eb"/>
+<circle cx="664.1" cy="278.8" r="2.5" fill="#2563eb"/>
+<circle cx="716.2" cy="268.7" r="2.5" fill="#2563eb"/>
+<circle cx="768.4" cy="258.8" r="2.5" fill="#2563eb"/>
+<circle cx="820.7" cy="248.2" r="2.5" fill="#2563eb"/>
+<circle cx="872.8" cy="238.1" r="2.5" fill="#2563eb"/>
+<circle cx="925.0" cy="227.4" r="2.5" fill="#2563eb"/>
+<line x1="105" y1="48" x2="133" y2="48" stroke="#2563eb" stroke-width="2"/>
+<text x="140" y="52" font-family="sans-serif" font-size="12">Successful, observed</text>
+<polyline points="142.2,382.8 194.3,372.5 246.6,362.2 298.8,352.0 350.9,341.8 403.2,331.5 455.3,321.2 507.5,311.0 559.7,300.8 611.8,290.5 664.1,280.2 716.2,270.0 768.4,259.8 820.7,249.5 872.8,239.2 925.0,229.0" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="7 5"/>
+<line x1="310" y1="48" x2="338" y2="48" stroke="#2563eb" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="345" y="52" font-family="sans-serif" font-size="12">Successful, theory</text>
+<polyline points="142.2,454.9 194.3,432.4 246.6,414.5 298.8,392.5 350.9,371.5 403.2,350.8 455.3,331.5 507.5,316.1 559.7,289.8 611.8,270.8 664.1,252.2 716.2,223.1 768.4,207.4 820.7,190.0 872.8,167.0 925.0,145.7" fill="none" stroke="#dc2626" stroke-width="2"/>
+<circle cx="142.2" cy="454.9" r="2.5" fill="#dc2626"/>
+<circle cx="194.3" cy="432.4" r="2.5" fill="#dc2626"/>
+<circle cx="246.6" cy="414.5" r="2.5" fill="#dc2626"/>
+<circle cx="298.8" cy="392.5" r="2.5" fill="#dc2626"/>
+<circle cx="350.9" cy="371.5" r="2.5" fill="#dc2626"/>
+<circle cx="403.2" cy="350.8" r="2.5" fill="#dc2626"/>
+<circle cx="455.3" cy="331.5" r="2.5" fill="#dc2626"/>
+<circle cx="507.5" cy="316.1" r="2.5" fill="#dc2626"/>
+<circle cx="559.7" cy="289.8" r="2.5" fill="#dc2626"/>
+<circle cx="611.8" cy="270.8" r="2.5" fill="#dc2626"/>
+<circle cx="664.1" cy="252.2" r="2.5" fill="#dc2626"/>
+<circle cx="716.2" cy="223.1" r="2.5" fill="#dc2626"/>
+<circle cx="768.4" cy="207.4" r="2.5" fill="#dc2626"/>
+<circle cx="820.7" cy="190.0" r="2.5" fill="#dc2626"/>
+<circle cx="872.8" cy="167.0" r="2.5" fill="#dc2626"/>
+<circle cx="925.0" cy="145.7" r="2.5" fill="#dc2626"/>
+<line x1="515" y1="48" x2="543" y2="48" stroke="#dc2626" stroke-width="2"/>
+<text x="550" y="52" font-family="sans-serif" font-size="12">Unsuccessful, observed</text>
+<polyline points="142.2,454.5 194.3,434.0 246.6,413.5 298.8,393.0 350.9,372.5 403.2,352.0 455.3,331.5 507.5,311.0 559.7,290.5 611.8,270.0 664.1,249.5 716.2,229.0 768.4,208.5 820.7,188.0 872.8,167.5 925.0,147.0" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="7 5"/>
+<line x1="730" y1="48" x2="758" y2="48" stroke="#dc2626" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="765" y="52" font-family="sans-serif" font-size="12">Unsuccessful, theory</text>
+</svg>
